@@ -151,6 +151,8 @@ final class Store: ObservableObject {
     @Published var guardCfg: JSONDict = [:]
     @Published var sysInfo: JSONDict = [:]
     @Published var lastRefresh: Date?
+    @Published var extra: [String: JSONDict] = [:]
+    @Published var toast = ""
 
     let api = APIClient()
     var password: String {
@@ -213,7 +215,32 @@ final class Store: ObservableObject {
         mesh = await ms ?? mesh
         guardCfg = await gd ?? guardCfg
         sysInfo = await sy ?? sysInfo
+        let paths = ["ddns":"api/services/ddns","upnp":"api/services/upnp","qos":"api/traffic/qos",
+                     "ipv6":"api/wan/ipv6","wanif":"api/wan/interfaces","ssids":"api/wireless/ssids",
+                     "roaming":"api/wireless/roaming","dhcp":"api/services/dhcp","logs":"api/system/logs",
+                     "packages":"api/system/packages","resources":"api/system/resources",
+                     "processes":"api/system/processes","storage":"api/storage/disks",
+                     "backup":"api/system/backup","cron":"api/system/cron",
+                     "connections":"api/overview/connections","policy":"api/clients/policy",
+                     "limits":"api/traffic/limits","history":"api/traffic/history",
+                     "services":"api/system/services","lan":"api/services/lan",
+                     "routes":"api/services/routes","dns":"api/services/dns",
+                     "wireguard":"api/security/wireguard","vpn":"api/security/vpn"]
+        await withTaskGroup(of: (String, JSONDict?).self) { group in
+            for (k, path) in paths {
+                group.addTask { [api] in (k, try? await api.get(path)) }
+            }
+            for await (k, v) in group { if let v { extra[k] = v } }
+        }
         lastRefresh = Date()
+    }
+    func action(_ path: String, _ body: JSONDict, ok: String) async {
+        do { _ = try await api.post(path, body); toast = ok; await refreshAll() }
+        catch { toast = error.localizedDescription }
+    }
+    func clientAction(mac: String, body: JSONDict, ok: String) async {
+        let enc = mac.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? mac
+        await action("api/clients/\(enc)/action", body, ok: ok)
     }
     func natAction(_ body: JSONDict) async -> String {
         do {
@@ -351,10 +378,11 @@ struct OverviewView: View {
                 trafficCard
                 statsCard
                 offloadCard
+                quickCard
             }.padding(16)
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("总览")
+        .navigationTitle("首页")
         .refreshable { await s.refreshAll() }
     }
     var header: some View {
@@ -372,6 +400,32 @@ struct OverviewView: View {
             }
             Spacer()
             Circle().fill(s.connected ? Color.green : Color.gray).frame(width: 10, height: 10)
+        }
+    }
+    var quickCard: some View {
+        Card(title: "快捷入口") {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()),
+                                GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                quick("iphone", "设备", .cyan)
+                quick("antenna.radiowaves.left.and.right", "Mesh", .blue)
+                quick("arrow.left.arrow.right", "转发", .orange)
+                quick("link", "DDNS", .green)
+                quick("speedometer", "QoS", .pink)
+                quick("wifi", "SSID", .teal)
+                quick("doc.text", "日志", .gray)
+                quick("bag", "商店", .purple)
+            }
+            Text("入口在底部「设备 / Mesh / 网络 / 更多」标签中")
+                .font(.caption2).foregroundStyle(.tertiary)
+        }
+    }
+    func quick(_ icon: String, _ label: String, _ color: Color) -> some View {
+        VStack(spacing: 6) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12).fill(color.opacity(0.15)).frame(width: 48, height: 48)
+                Image(systemName: icon).foregroundStyle(color).font(.title3)
+            }
+            Text(label).font(.caption)
         }
     }
     var wanCard: some View {
@@ -528,7 +582,11 @@ struct ClientsView: View {
     }
 }
 struct ClientDetail: View {
+    @EnvironmentObject var s: Store
     let c: JSONDict
+    @State private var upLimit = ""
+    @State private var downLimit = ""
+    @State private var confirmBlock = false
     var body: some View {
         List {
             Section {
@@ -549,8 +607,47 @@ struct ClientDetail: View {
                 if !jstr(c, ["band"]).isEmpty { KV(k: "频段", v: jstr(c, ["band"])) }
                 if !jstr(c, ["signal", "rssi"]).isEmpty { KV(k: "信号", v: jstr(c, ["signal", "rssi"])) }
                 if !jstr(c, ["category", "device_type"]).isEmpty { KV(k: "类型", v: jstr(c, ["category", "device_type"])) }
+                if jnum(c, ["download_bit_s"]) > 0 { KV(k: "下载速率", v: fmtRate(jnum(c, ["download_bit_s"]))) }
+                if jnum(c, ["upload_bit_s"]) > 0 { KV(k: "上传速率", v: fmtRate(jnum(c, ["upload_bit_s"]))) }
+                if jnum(c, ["active_conns"]) > 0 { KV(k: "活跃连接", v: "\(Int(jnum(c, ["active_conns"])))") }
+                if jbool(c, ["blocked"]) { KV(k: "状态", v: "已拉黑", color: .red) }
+                if !jstr(c, ["static_ip"]).isEmpty { KV(k: "静态 IP", v: jstr(c, ["static_ip"])) }
             }
-        }.navigationTitle("终端详情")
+            Section("管理") {
+                HStack {
+                    TextField("上行限速 Kbps", text: $upLimit).keyboardType(.numberPad)
+                    TextField("下行限速 Kbps", text: $downLimit).keyboardType(.numberPad)
+                }
+                Button("应用限速") {
+                    Task { await s.clientAction(mac: jstr(c, ["mac", "macaddr"]), body: [
+                        "action": "rate_limit",
+                        "up_kbps": Int(upLimit) ?? 0, "down_kbps": Int(downLimit) ?? 0], ok: "限速已应用") }
+                }
+                Button("解除限速") {
+                    Task { await s.clientAction(mac: jstr(c, ["mac", "macaddr"]), body: [
+                        "action": "rate_limit", "up_kbps": 0, "down_kbps": 0], ok: "限速已解除") }
+                }
+                Button("网络唤醒 WoL") {
+                    Task { await s.action("api/services/wol", ["mac": jstr(c, ["mac", "macaddr"])], ok: "唤醒包已发送") }
+                }
+                if jbool(c, ["blocked"]) {
+                    Button("解除拉黑") {
+                        Task { await s.clientAction(mac: jstr(c, ["mac", "macaddr"]),
+                                                    body: ["action": "unblock"], ok: "已解除拉黑") }
+                    }
+                } else {
+                    Button("拉黑此设备", role: .destructive) { confirmBlock = true }
+                }
+                if !s.toast.isEmpty { Text(s.toast).font(.caption).foregroundStyle(.secondary) }
+            }
+        }.navigationTitle("设备详情")
+        .confirmationDialog("拉黑后此设备无法上网，确定？", isPresented: $confirmBlock) {
+            Button("拉黑", role: .destructive) {
+                Task { await s.clientAction(mac: jstr(c, ["mac", "macaddr"]),
+                                            body: ["action": "block"], ok: "已拉黑") }
+            }
+            Button("取消", role: .cancel) {}
+        }
     }
 }
 
@@ -823,15 +920,15 @@ struct ContentView: View {
     var body: some View {
         TabView {
             NavigationStack { OverviewView() }
-                .tabItem { Label("总览", systemImage: "gauge.with.dots.needle.67percent") }
+                .tabItem { Label("首页", systemImage: "house") }
             NavigationStack { ClientsView() }
-                .tabItem { Label("终端", systemImage: "iphone") }
+                .tabItem { Label("设备", systemImage: "iphone") }
             NavigationStack { MeshView() }
                 .tabItem { Label("Mesh", systemImage: "antenna.radiowaves.left.and.right") }
-            NavigationStack { NATView() }
-                .tabItem { Label("转发", systemImage: "arrow.left.arrow.right") }
-            NavigationStack { SystemView() }
-                .tabItem { Label("系统", systemImage: "gearshape") }
+            NavigationStack { NetworkView() }
+                .tabItem { Label("网络", systemImage: "network") }
+            NavigationStack { MoreView() }
+                .tabItem { Label("更多", systemImage: "ellipsis.circle") }
         }
         .tint(.cyan)
         .environmentObject(store)
@@ -847,4 +944,231 @@ struct ContentView: View {
 @main
 struct F7005ManagerApp: App {
     var body: some Scene { WindowGroup { ContentView() } }
+}
+
+// MARK: - Generic endpoint rendering
+func flattenKV(_ d: JSONDict, prefix: String = "", depth: Int = 0) -> [(String, String)] {
+    if depth > 2 { return [] }
+    var out: [(String, String)] = []
+    for k in d.keys.sorted() {
+        let v = d[k]!
+        let key = prefix.isEmpty ? k : "\(prefix).\(k)"
+        if let s = v as? String { if !s.isEmpty { out.append((key, s)) } }
+        else if let n = v as? NSNumber { out.append((key, n.stringValue)) }
+        else if let sub = v as? JSONDict { out += flattenKV(sub, prefix: key, depth: depth + 1) }
+        else if let arr = v as? [Any] { out.append((key, "\(arr.count) 项")) }
+    }
+    return Array(out.prefix(80))
+}
+struct GenericView: View {
+    @EnvironmentObject var s: Store
+    let title: String
+    let key: String
+    var body: some View {
+        let d = s.extra[key] ?? [:]
+        let rows = flattenKV(d)
+        let arrays = findArrays(d)
+        List {
+            if d.isEmpty {
+                EmptyState(icon: "tray", text: s.connected ? "暂无数据" : "未连接")
+            }
+            if !rows.isEmpty {
+                Section("状态") {
+                    ForEach(rows.indices, id: \.self) { i in
+                        KV(k: rows[i].0, v: rows[i].1)
+                    }
+                }
+            }
+            ForEach(arrays.indices, id: \.self) { ai in
+                Section("列表 \(ai + 1)（\(arrays[ai].count)）") {
+                    ForEach(arrays[ai].indices, id: \.self) { i in
+                        let item = arrays[ai][i]
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(itemTitle(item)).fontWeight(.medium)
+                            Text(itemSub(item)).font(.caption).foregroundStyle(.secondary)
+                        }.padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+        .navigationTitle(title)
+        .refreshable { await s.refreshAll() }
+    }
+    func itemTitle(_ d: JSONDict) -> String {
+        let v = jstr(d, ["name", "hostname", "id", "mac", "ip", "interface", "service", "package", "ssid", "domain", "host"])
+        return v.isEmpty ? "—" : v
+    }
+    func itemSub(_ d: JSONDict) -> String {
+        flattenKV(d).prefix(4).map { "\($0.0): \($0.1)" }.joined(separator: " · ")
+    }
+}
+struct MenuRow: View {
+    let icon: String; let title: String; let sub: String; let color: Color
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 9).fill(color.opacity(0.15)).frame(width: 36, height: 36)
+                Image(systemName: icon).foregroundStyle(color)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).fontWeight(.medium)
+                if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary) }
+            }
+        }.padding(.vertical, 2)
+    }
+}
+
+// MARK: - Network tab
+struct NetworkView: View {
+    @EnvironmentObject var s: Store
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(jstr(s.nat, ["wan_ip"]).isEmpty ? "--" : jstr(s.nat, ["wan_ip"]))
+                            .font(.title3.weight(.bold)).monospacedDigit()
+                        Text("WAN · \(jstr(s.nat, ["wan_iface"]))").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Pill(text: ["public": "公网 IP", "cgnat": "大内网", "private": "内网"][jstr(s.nat, ["wan_kind"])] ?? "未知",
+                         color: jstr(s.nat, ["wan_kind"]) == "public" ? .green : .orange)
+                }.padding(.vertical, 4)
+            }
+            Section("上网设置") {
+                NavigationLink { GenericView(title: "WAN 接口", key: "wanif") } label: {
+                    MenuRow(icon: "globe", title: "WAN 接口", sub: "拨号状态 / 接口", color: .blue) }
+                NavigationLink { GenericView(title: "IPv6", key: "ipv6") } label: {
+                    MenuRow(icon: "6.circle", title: "IPv6", sub: "地址 / 前缀", color: .indigo) }
+                NavigationLink { GenericView(title: "LAN 设置", key: "lan") } label: {
+                    MenuRow(icon: "house.lodge", title: "LAN 设置", sub: "网段 / 网关", color: .teal) }
+                NavigationLink { GenericView(title: "DHCP", key: "dhcp") } label: {
+                    MenuRow(icon: "list.number", title: "DHCP", sub: "租约 / 地址池", color: .cyan) }
+                NavigationLink { GenericView(title: "DNS", key: "dns") } label: {
+                    MenuRow(icon: "text.book.closed", title: "DNS", sub: "解析设置", color: .purple) }
+                NavigationLink { GenericView(title: "路由表", key: "routes") } label: {
+                    MenuRow(icon: "arrow.triangle.branch", title: "路由表", sub: "静态路由", color: .gray) }
+            }
+            Section("映射与远程") {
+                NavigationLink { NATView() } label: {
+                    MenuRow(icon: "arrow.left.arrow.right", title: "端口转发",
+                            sub: "\((s.nat["redirects"] as? [JSONDict])?.count ?? 0) 条规则", color: .orange) }
+                NavigationLink { GenericView(title: "DDNS", key: "ddns") } label: {
+                    MenuRow(icon: "link", title: "DDNS", sub: "动态域名", color: .green) }
+                NavigationLink { GenericView(title: "UPnP", key: "upnp") } label: {
+                    MenuRow(icon: "bolt.horizontal", title: "UPnP", sub: "自动端口映射", color: .yellow) }
+                NavigationLink { GenericView(title: "WireGuard", key: "wireguard") } label: {
+                    MenuRow(icon: "lock.shield", title: "WireGuard", sub: "VPN 隧道", color: .mint) }
+                NavigationLink { GenericView(title: "VPN", key: "vpn") } label: {
+                    MenuRow(icon: "shield", title: "VPN", sub: "隧道状态", color: .blue) }
+            }
+            Section("流量与安全") {
+                NavigationLink { GenericView(title: "QoS", key: "qos") } label: {
+                    MenuRow(icon: "speedometer", title: "QoS / SQM", sub: "智能限速", color: .pink) }
+                NavigationLink { GenericView(title: "限速规则", key: "limits") } label: {
+                    MenuRow(icon: "gauge.with.dots.needle.33percent", title: "终端限速", sub: "硬件限速槽位", color: .red) }
+                NavigationLink { GenericView(title: "连接数", key: "connections") } label: {
+                    MenuRow(icon: "point.3.connected.trianglepath.dotted", title: "连接跟踪", sub: "活跃连接", color: .cyan) }
+                NavigationLink { GenericView(title: "流量历史", key: "history") } label: {
+                    MenuRow(icon: "chart.xyaxis.line", title: "流量历史", sub: "用量统计", color: .indigo) }
+                if !s.guardCfg.isEmpty {
+                    Toggle(isOn: Binding(get: { jbool(s.guardCfg, ["enabled"]) },
+                                         set: { v in Task { await s.setGuard(enabled: v) } })) {
+                        MenuRow(icon: "shield.lefthalf.filled", title: "公网 IP 守护",
+                                sub: "非公网自动重拨 · 已重拨 \(Int(jnum(s.guardCfg, ["total_redials"]))) 次", color: .green)
+                    }
+                }
+                HStack {
+                    MenuRow(icon: "flame", title: "硬件流卸载", sub: "NPU 加速", color: .orange)
+                    Spacer()
+                    Pill(text: jbool(s.firewall, ["flow_offloading_hw"]) ? "开" : "关",
+                         color: jbool(s.firewall, ["flow_offloading_hw"]) ? .green : .gray)
+                }
+            }
+        }
+        .navigationTitle("网络")
+        .refreshable { await s.refreshAll() }
+    }
+}
+
+// MARK: - More tab
+struct MoreView: View {
+    @EnvironmentObject var s: Store
+    @State private var confirmReboot = false
+    @State private var confirmFactory = false
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(LinearGradient(colors: [.blue, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(width: 46, height: 46)
+                        Image(systemName: "wifi.router").foregroundStyle(.white)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("F7005MV3").fontWeight(.bold)
+                        Text("固件 \(fwVersion) · 运行 \(fmtUptime(jnum(s.overview, ["uptime_sec", "uptime"])))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Circle().fill(s.connected ? Color.green : Color.gray).frame(width: 10, height: 10)
+                }.padding(.vertical, 4)
+            }
+            Section("系统") {
+                NavigationLink { GenericView(title: "资源监控", key: "resources") } label: {
+                    MenuRow(icon: "cpu", title: "资源监控", sub: "CPU / 内存", color: .purple) }
+                NavigationLink { GenericView(title: "进程", key: "processes") } label: {
+                    MenuRow(icon: "list.bullet.rectangle", title: "进程", sub: "运行中服务进程", color: .gray) }
+                NavigationLink { GenericView(title: "服务", key: "services") } label: {
+                    MenuRow(icon: "gearshape.2", title: "服务管理", sub: "启停系统服务", color: .blue) }
+                NavigationLink { GenericView(title: "日志", key: "logs") } label: {
+                    MenuRow(icon: "doc.text", title: "系统日志", sub: "运行日志", color: .teal) }
+                NavigationLink { GenericView(title: "软件包 / 商店", key: "packages") } label: {
+                    MenuRow(icon: "bag", title: "软件包 / 商店", sub: "插件安装", color: .orange) }
+                NavigationLink { GenericView(title: "存储", key: "storage") } label: {
+                    MenuRow(icon: "externaldrive", title: "存储 / USB", sub: "磁盘挂载", color: .brown) }
+                NavigationLink { GenericView(title: "备份", key: "backup") } label: {
+                    MenuRow(icon: "arrow.counterclockwise.icloud", title: "备份与恢复", sub: "配置备份", color: .indigo) }
+                NavigationLink { GenericView(title: "定时任务", key: "cron") } label: {
+                    MenuRow(icon: "clock.arrow.circlepath", title: "定时任务", sub: "计划任务", color: .pink) }
+            }
+            Section("无线") {
+                NavigationLink { GenericView(title: "SSID 设置", key: "ssids") } label: {
+                    MenuRow(icon: "wifi", title: "SSID 设置", sub: "主 / 访客 / IoT", color: .cyan) }
+                NavigationLink { GenericView(title: "漫游", key: "roaming") } label: {
+                    MenuRow(icon: "arrow.triangle.swap", title: "漫游设置", sub: "无缝漫游", color: .mint) }
+            }
+            Section("连接与账号") {
+                NavigationLink { SystemView() } label: {
+                    MenuRow(icon: "person.crop.circle", title: "连接设置", sub: "地址 / 登录 / 公网守护", color: .blue) }
+            }
+            Section {
+                Button("重启路由器", role: .destructive) { confirmReboot = true }
+                    .disabled(!s.connected)
+                Button("恢复出厂设置", role: .destructive) { confirmFactory = true }
+                    .disabled(!s.connected)
+            }
+            Section {
+                Text("F7005Manager v3.0 · 远程优先 Tailscale / VPN 或 HTTPS 反代")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("更多")
+        .refreshable { await s.refreshAll() }
+        .confirmationDialog("确定重启路由器？", isPresented: $confirmReboot) {
+            Button("重启", role: .destructive) { Task { await s.reboot() } }
+            Button("取消", role: .cancel) {}
+        }
+        .confirmationDialog("恢复出厂将清除全部配置，确定？", isPresented: $confirmFactory) {
+            Button("恢复出厂", role: .destructive) {
+                Task { await s.action("api/system/factory-reset", [:], ok: "已发起恢复出厂") }
+            }
+            Button("取消", role: .cancel) {}
+        }
+    }
+    var fwVersion: String {
+        let v = jstr(s.sysInfo, ["version", "firmware_version", "current_version"])
+        return v.isEmpty ? "--" : v
+    }
 }

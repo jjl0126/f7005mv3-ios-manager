@@ -7,8 +7,8 @@
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>F7005Manager</string>
 	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-	<key>CFBundleShortVersionString</key><string>2.0</string>
-	<key>CFBundleVersion</key><string>2</string>
+	<key>CFBundleShortVersionString</key><string>3.0</string>
+	<key>CFBundleVersion</key><string>3</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>UIApplicationSceneManifest</key>
