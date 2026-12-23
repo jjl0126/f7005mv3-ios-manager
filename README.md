@@ -35,3 +35,5 @@ Bundle ID：com.shenlan.f7005mv3manager（可改）
 
 ## v3.0
 TP-Link Tether depth redesign.
+
+<!-- v5.0 build retrigger -->
