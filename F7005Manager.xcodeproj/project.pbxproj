@@ -43,7 +43,7 @@
 			isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647;
 			files = (); inputPaths = (); name = "Typecheck Log"; outputPaths = ();
 			runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh;
-			shellScript = "xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.0 \"$SRCROOT/F7005Manager/App.swift\" 2>&1 | head -50 | sed 's/^/::error::TYPECHECK /' ; true\n";
+			shellScript = "xcrun --sdk iphoneos swiftc -parse-as-library -typecheck -target arm64-apple-ios16.0 \"$SRCROOT/F7005Manager/App.swift\" 2>&1 | head -50 | sed 's/^/::error::TYPECHECK /' ; true\n";
 		};
 		AA0000000000000000000011 /* F7005Manager */ = {
 			isa = PBXNativeTarget;
