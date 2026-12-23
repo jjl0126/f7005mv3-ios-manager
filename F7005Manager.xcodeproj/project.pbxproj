@@ -39,10 +39,16 @@
 			runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh;
 			shellScript = "python3 \"$SRCROOT/make_icon.py\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
 		};
+		AA0000000000000000000023 /* Typecheck Log */ = {
+			isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647;
+			files = (); inputPaths = (); name = "Typecheck Log"; outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh;
+			shellScript = "xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios16.0 \"$SRCROOT/F7005Manager/App.swift\" 2>&1 | head -50 | sed 's/^/::error::TYPECHECK /' ; true\n";
+		};
 		AA0000000000000000000011 /* F7005Manager */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = AA0000000000000000000014;
-			buildPhases = (AA0000000000000000000008, AA0000000000000000000009, AA0000000000000000000010, AA0000000000000000000022);
+			buildPhases = (AA0000000000000000000023, AA0000000000000000000008, AA0000000000000000000009, AA0000000000000000000010, AA0000000000000000000022);
 			buildRules = (); dependencies = (); name = F7005Manager;
 			productName = F7005Manager; productReference = AA0000000000000000000003;
 			productType = "com.apple.product-type.application";
@@ -71,7 +77,7 @@
 		AA0000000000000000000015 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGNING_ALLOWED = NO; CURRENT_PROJECT_VERSION = 2;
+				CODE_SIGNING_ALLOWED = NO; CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = F7005Manager/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0; MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shenlan.f7005mv3manager;
@@ -83,7 +89,7 @@
 		AA0000000000000000000016 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGNING_ALLOWED = NO; CURRENT_PROJECT_VERSION = 2;
+				CODE_SIGNING_ALLOWED = NO; CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = F7005Manager/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0; MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shenlan.f7005mv3manager;
