@@ -7,8 +7,8 @@
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleName</key><string>F7005Manager</string>
 	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-	<key>CFBundleShortVersionString</key><string>1.0</string>
-	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleShortVersionString</key><string>2.0</string>
+	<key>CFBundleVersion</key><string>2</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>UIApplicationSceneManifest</key>
@@ -20,5 +20,11 @@
 	<key>UILaunchStoryboardName</key><string></string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array><string>UIInterfaceOrientationPortrait</string></array>
+	<key>CFBundleIcons</key>
+	<dict><key>CFBundlePrimaryIcon</key><dict>
+	<key>CFBundleIconFiles</key>
+	<array><string>AppIcon60x60</string><string>AppIcon76x76</string><string>AppIcon83.5x83.5</string></array>
+	<key>CFBundleIconName</key><string>AppIcon</string>
+	</dict></dict>
 </dict>
 </plist>

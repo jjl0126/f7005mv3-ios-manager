@@ -8,12 +8,14 @@
 		AA0000000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000003 /* F7005Manager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = F7005Manager.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000004 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000001; };
+		AA0000000000000000000020 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AA0000000000000000000021 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000020; };
 		AA0000000000000000000005 = {
 			isa = PBXGroup; children = (AA0000000000000000000006, AA0000000000000000000007);
 			sourceTree = "<group>";
 		};
 		AA0000000000000000000006 /* F7005Manager */ = {
-			isa = PBXGroup; children = (AA0000000000000000000001, AA0000000000000000000002);
+			isa = PBXGroup; children = (AA0000000000000000000001, AA0000000000000000000002, AA0000000000000000000020);
 			path = F7005Manager; sourceTree = "<group>";
 		};
 		AA0000000000000000000007 /* Products */ = {
@@ -31,10 +33,16 @@
 			isa = PBXResourcesBuildPhase; buildActionMask = 2147483647;
 			files = (); runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000022 /* Make Icon */ = {
+			isa = PBXShellScriptBuildPhase; buildActionMask = 2147483647;
+			files = (); inputPaths = (); name = "Make Icon"; outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh;
+			shellScript = "python3 \"$SRCROOT/make_icon.py\" \"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\n";
+		};
 		AA0000000000000000000011 /* F7005Manager */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = AA0000000000000000000014;
-			buildPhases = (AA0000000000000000000008, AA0000000000000000000009, AA0000000000000000000010);
+			buildPhases = (AA0000000000000000000008, AA0000000000000000000009, AA0000000000000000000010, AA0000000000000000000022);
 			buildRules = (); dependencies = (); name = F7005Manager;
 			productName = F7005Manager; productReference = AA0000000000000000000003;
 			productType = "com.apple.product-type.application";
@@ -63,9 +71,9 @@
 		AA0000000000000000000015 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGNING_ALLOWED = NO; CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGNING_ALLOWED = NO; CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = F7005Manager/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0; MARKETING_VERSION = 1.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0; MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shenlan.f7005mv3manager;
 				PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -75,9 +83,9 @@
 		AA0000000000000000000016 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGNING_ALLOWED = NO; CURRENT_PROJECT_VERSION = 1;
+				CODE_SIGNING_ALLOWED = NO; CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = F7005Manager/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0; MARKETING_VERSION = 1.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0; MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shenlan.f7005mv3manager;
 				PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
