@@ -218,15 +218,9 @@ final class Store: ObservableObject {
         sysInfo = await sy ?? sysInfo
         let paths = ["ddns":"api/services/ddns","upnp":"api/services/upnp","qos":"api/traffic/qos",
                      "ipv6":"api/wan/ipv6","wanif":"api/wan/interfaces","ssids":"api/wireless/ssids",
-                     "roaming":"api/wireless/roaming","dhcp":"api/services/dhcp","logs":"api/system/logs",
-                     "packages":"api/system/packages","resources":"api/system/resources",
-                     "processes":"api/system/processes","storage":"api/storage/disks",
-                     "backup":"api/system/backup","cron":"api/system/cron",
-                     "connections":"api/overview/connections","policy":"api/clients/policy",
-                     "limits":"api/traffic/limits","history":"api/traffic/history",
-                     "services":"api/system/services","lan":"api/services/lan",
-                     "routes":"api/services/routes","dns":"api/services/dns",
-                     "wireguard":"api/security/wireguard","vpn":"api/security/vpn"]
+                     "roaming":"api/wireless/roaming","logs":"api/system/logs",
+                     "storage":"api/storage/disks","history":"api/traffic/history",
+                     "lan":"api/services/lan"]
         await withTaskGroup(of: (String, JSONDict?).self) { group in
             for (k, path) in paths {
                 group.addTask { [api] in (k, try? await api.get(path)) }
@@ -574,22 +568,18 @@ struct HomeView: View {
         Card(title: "功能") {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()),
                                 GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                NavigationLink { GenericView(title: "流量分析", key: "history") } label: {
+                NavigationLink { friendly("流量分析", "history") } label: {
                     feat("chart.bar.xaxis", "流量分析", .cyan) }
-                NavigationLink { PlaceholderView(title: "家长控制", icon: "person.2.badge.gearshape",
-                    text: "固件暂无定时/域名过滤策略接口，下一版固件补。当前可在设备详情里限速/拉黑。") } label: {
-                    feat("person.2.badge.gearshape", "家长控制", .pink) }
+                NavigationLink { RoamingView() } label: { feat("arrow.triangle.swap", "漫游", .mint) }
                 NavigationLink { NATView() } label: { feat("arrow.left.arrow.right", "端口转发", .orange) }
-                NavigationLink { GenericView(title: "访客网络", key: "ssids") } label: {
+                NavigationLink { friendly("访客网络", "ssids") } label: {
                     feat("person.3", "访客网络", .teal) }
-                NavigationLink { GenericView(title: "QoS", key: "qos") } label: {
+                NavigationLink { friendly("QoS", "qos") } label: {
                     feat("speedometer", "QoS", .red) }
-                NavigationLink { PlaceholderView(title: "网络测速", icon: "gauge.with.dots.needle.100percent",
-                    text: "固件暂无测速接口，下一版固件补。首页仪表为实时流量。") } label: {
-                    feat("gauge.with.dots.needle.100percent", "测速", .green) }
-                NavigationLink { GenericView(title: "DDNS", key: "ddns") } label: {
+                NavigationLink { friendly("系统日志", "logs") } label: { feat("doc.text", "日志", .teal) }
+                NavigationLink { friendly("DDNS", "ddns") } label: {
                     feat("link", "DDNS", .mint) }
-                NavigationLink { GenericView(title: "VPN", key: "vpn") } label: {
+                NavigationLink { friendly("UPnP", "upnp") } label: {
                     feat("lock.shield", "VPN", .blue) }
             }
             .buttonStyle(.plain)
@@ -987,9 +977,9 @@ struct MeshView: View {
                     }.appear(Double(i) * 0.06 + 0.05)
                 }
                 Card(title: "无线设置") {
-                    NavigationLink { GenericView(title: "SSID 设置", key: "ssids") } label: {
+                    NavigationLink { friendly("SSID 设置", "ssids") } label: {
                         MenuRow(icon: "wifi", title: "SSID 设置", sub: "主 / 访客 / IoT 多 SSID 同步", color: .cyan) }
-                    NavigationLink { GenericView(title: "漫游", key: "roaming") } label: {
+                    NavigationLink { RoamingView() } label: {
                         MenuRow(icon: "arrow.triangle.swap", title: "漫游设置", sub: "无缝漫游", color: .mint) }
                 }.buttonStyle(.plain).appear(0.15)
             }.padding(16)
@@ -1205,62 +1195,173 @@ struct SystemView: View {
     }
 }
 
-// MARK: - Generic endpoint rendering
-func flattenKV(_ d: JSONDict, prefix: String = "", depth: Int = 0) -> [(String, String)] {
-    if depth > 2 { return [] }
-    var out: [(String, String)] = []
-    for k in d.keys.sorted() {
-        let v = d[k]!
-        let key = prefix.isEmpty ? k : "\(prefix).\(k)"
-        if let s = v as? String { if !s.isEmpty { out.append((key, s)) } }
-        else if let n = v as? NSNumber { out.append((key, n.stringValue)) }
-        else if let sub = v as? JSONDict { out += flattenKV(sub, prefix: key, depth: depth + 1) }
-        else if let arr = v as? [Any] { out.append((key, "\(arr.count) 项")) }
-    }
-    return Array(out.prefix(80))
+
+// MARK: - Friendly status pages (curated Chinese, no raw JSON)
+struct FieldSpec { let label: String; let keys: [String]; var bool = false }
+func fieldValue(_ d: JSONDict, _ f: FieldSpec) -> String {
+    if f.bool { return jbool(d, f.keys) ? "开" : "关" }
+    let v = jstr(d, f.keys)
+    if v == "1" { return "开" }
+    if v == "0" { return "关" }
+    return v
 }
-struct GenericView: View {
+struct FriendlyView: View {
     @EnvironmentObject var s: Store
-    let title: String
-    let key: String
+    let title: String; let key: String; let fields: [FieldSpec]
+    var listTitle = ""; var itemKeys: [String] = []; var itemSubKeys: [String] = []
     var body: some View {
         let d = s.extra[key] ?? [:]
-        let rows = flattenKV(d)
-        let arrays = findArrays(d)
+        let rows = fields.map { ($0.label, fieldValue(d, $0)) }.filter { !$0.1.isEmpty }
+        let items = findArrays(d).first ?? []
         List {
-            if d.isEmpty {
-                EmptyState(icon: "tray", text: s.connected ? "暂无数据" : "未连接")
-            }
+            if d.isEmpty { EmptyState(icon: "tray", text: s.connected ? "暂无数据" : "未连接") }
             if !rows.isEmpty {
-                Section("状态") {
-                    ForEach(rows.indices, id: \.self) { i in
-                        KV(k: rows[i].0, v: rows[i].1)
-                    }
-                }
+                Section("状态") { ForEach(rows.indices, id: \.self) { i in KV(k: rows[i].0, v: rows[i].1) } }
             }
-            ForEach(arrays.indices, id: \.self) { ai in
-                Section("列表 \(ai + 1)（\(arrays[ai].count)）") {
-                    ForEach(arrays[ai].indices, id: \.self) { i in
-                        let item = arrays[ai][i]
+            if !listTitle.isEmpty && !items.isEmpty {
+                Section("\(listTitle)（\(items.count)）") {
+                    ForEach(items.indices, id: \.self) { i in
+                        let it = items[i]
+                        let name = jstr(it, itemKeys)
+                        let sub = itemSubKeys.map { jstr(it, [$0]) }.filter { !$0.isEmpty }.joined(separator: " · ")
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(itemTitle(item)).fontWeight(.medium)
-                            Text(itemSub(item)).font(.caption).foregroundStyle(.secondary)
+                            Text(name.isEmpty ? "—" : name).fontWeight(.medium)
+                            if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary) }
                         }.padding(.vertical, 2)
                     }
                 }
             }
+            if !d.isEmpty && rows.isEmpty && items.isEmpty {
+                EmptyState(icon: "checkmark.circle", text: "运行正常")
+            }
         }
-        .navigationTitle(title)
-        .refreshable { await s.refreshAll() }
-    }
-    func itemTitle(_ d: JSONDict) -> String {
-        let v = jstr(d, ["name", "hostname", "id", "mac", "ip", "interface", "service", "package", "ssid", "domain", "host"])
-        return v.isEmpty ? "—" : v
-    }
-    func itemSub(_ d: JSONDict) -> String {
-        flattenKV(d).prefix(4).map { "\($0.0): \($0.1)" }.joined(separator: " · ")
+        .scrollContentBackground(.hidden).background(AppBackground())
+        .navigationTitle(title).refreshable { await s.refreshAll() }
     }
 }
+func friendly(_ title: String, _ key: String) -> FriendlyView {
+    switch key {
+    case "ssids": return FriendlyView(title: title, key: key, fields: [], listTitle: "无线网络",
+        itemKeys: ["ssid", "name"], itemSubKeys: ["band", "encryption", "security"])
+    case "wanif": return FriendlyView(title: title, key: key, fields: [
+        FieldSpec(label: "连接状态", keys: ["status", "state", "connected"]),
+        FieldSpec(label: "拨号方式", keys: ["proto", "protocol", "type"]),
+        FieldSpec(label: "WAN 地址", keys: ["ip", "ipaddr", "address", "wan_ip"]),
+        FieldSpec(label: "网关", keys: ["gateway", "gw"])], listTitle: "接口",
+        itemKeys: ["name", "interface", "device"], itemSubKeys: ["proto", "ip", "ipaddr", "status"])
+    case "ipv6": return FriendlyView(title: title, key: key, fields: [
+        FieldSpec(label: "IPv6 状态", keys: ["status", "enabled", "connected"]),
+        FieldSpec(label: "IPv6 地址", keys: ["address", "ip6addr", "ip"]),
+        FieldSpec(label: "前缀", keys: ["prefix", "pd_prefix", "delegated_prefix"])])
+    case "lan": return FriendlyView(title: title, key: key, fields: [
+        FieldSpec(label: "管理地址", keys: ["ip", "ipaddr", "address", "gateway"]),
+        FieldSpec(label: "子网掩码", keys: ["netmask", "mask"]),
+        FieldSpec(label: "DHCP", keys: ["dhcp_enabled", "dhcp"], bool: true)])
+    case "ddns": return FriendlyView(title: title, key: key, fields: [
+        FieldSpec(label: "DDNS 状态", keys: ["status", "enabled", "running"]),
+        FieldSpec(label: "域名", keys: ["domain", "hostname", "host"]),
+        FieldSpec(label: "当前地址", keys: ["ip", "current_ip", "address"])], listTitle: "服务",
+        itemKeys: ["domain", "hostname", "name", "service"], itemSubKeys: ["status", "ip", "provider"])
+    case "upnp": return FriendlyView(title: title, key: key, fields: [
+        FieldSpec(label: "UPnP", keys: ["enabled", "running"], bool: true)], listTitle: "已映射端口",
+        itemKeys: ["description", "name", "external_port", "port"], itemSubKeys: ["internal_ip", "ip", "protocol"])
+    case "qos": return FriendlyView(title: title, key: key, fields: [
+        FieldSpec(label: "智能限速", keys: ["enabled", "running"], bool: true),
+        FieldSpec(label: "下载带宽", keys: ["download_mbps", "down_mbps", "download"]),
+        FieldSpec(label: "上传带宽", keys: ["upload_mbps", "up_mbps", "upload"]),
+        FieldSpec(label: "模式", keys: ["mode", "profile", "algorithm"])])
+    case "logs": return FriendlyView(title: title, key: key, fields: [], listTitle: "最近日志",
+        itemKeys: ["message", "msg", "text", "line"], itemSubKeys: ["time", "timestamp", "level"])
+    case "storage": return FriendlyView(title: title, key: key, fields: [], listTitle: "磁盘",
+        itemKeys: ["name", "model", "device", "mount"], itemSubKeys: ["size", "used", "free", "fstype"])
+    case "history": return FriendlyView(title: title, key: key, fields: [
+        FieldSpec(label: "今日下载", keys: ["today_rx", "rx_today", "download_today"]),
+        FieldSpec(label: "今日上传", keys: ["today_tx", "tx_today", "upload_today"]),
+        FieldSpec(label: "本月下载", keys: ["month_rx", "rx_month"]),
+        FieldSpec(label: "本月上传", keys: ["month_tx", "tx_month"])])
+    default: return FriendlyView(title: title, key: key, fields: [
+        FieldSpec(label: "状态", keys: ["status", "state", "enabled", "running"])])
+    }
+}
+struct RoamingView: View {
+    @EnvironmentObject var s: Store
+    @State private var loaded = false
+    @State private var enabled = true
+    @State private var k = true
+    @State private var v = true
+    @State private var r = false
+    @State private var profile = "balanced"
+    @State private var rssi5 = -72.0
+    @State private var rssi2 = -78.0
+    @State private var saving = false
+    @State private var msg = ""
+    var d: JSONDict { s.extra["roaming"] ?? [:] }
+    var body: some View {
+        Form {
+            Section {
+                Toggle("无缝漫游", isOn: $enabled)
+                Text("终端在子节点间移动时自动切换到信号更好的节点，不断线。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("漫游策略") {
+                Picker("档位", selection: $profile) {
+                    Text("保守稳定").tag("conservative")
+                    Text("标准均衡（推荐）").tag("balanced")
+                    Text("积极切频").tag("aggressive")
+                }.onChange(of: profile) { p in
+                    if p == "conservative" { rssi5 = -78; rssi2 = -82 }
+                    if p == "balanced" { rssi5 = -72; rssi2 = -78 }
+                    if p == "aggressive" { rssi5 = -66; rssi2 = -72 }
+                }
+                VStack(alignment: .leading) {
+                    HStack { Text("5 GHz 切换门限"); Spacer(); Text("\(Int(rssi5)) dBm").foregroundStyle(.secondary) }
+                    Slider(value: $rssi5, in: -90...(-50), step: 1)
+                }
+                VStack(alignment: .leading) {
+                    HStack { Text("2.4 GHz 切换门限"); Spacer(); Text("\(Int(rssi2)) dBm").foregroundStyle(.secondary) }
+                    Slider(value: $rssi2, in: -90...(-50), step: 1)
+                }
+                Text("信号低于门限时引导终端切换，数值越大切换越积极。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("漫游协议") {
+                Toggle("802.11k 邻居报告", isOn: $k)
+                Toggle("802.11v 引导切换", isOn: $v)
+                Toggle("802.11r 快速漫游", isOn: $r)
+            }
+            Section {
+                Button {
+                    saving = true
+                    Task {
+                        await s.action("api/wireless/roaming", [
+                            "enabled": enabled, "profile": profile,
+                            "ieee80211k": k, "bss_transition": v, "ieee80211r": r,
+                            "roam_rssi_5g": Int(rssi5), "roam_rssi_2g": Int(rssi2),
+                            "roam_rssi_threshold": "\(Int(rssi5))"], ok: "漫游设置已保存")
+                        msg = "已保存并生效"; saving = false
+                    }
+                } label: { HStack { if saving { ProgressView() }; Text(saving ? "保存中…" : "保存") } }
+                .disabled(saving || !s.connected)
+                if !msg.isEmpty { Text(msg).font(.caption).foregroundStyle(.green) }
+            }
+        }
+        .scrollContentBackground(.hidden).background(AppBackground())
+        .navigationTitle("漫游设置")
+        .onAppear {
+            if !loaded && !d.isEmpty {
+                enabled = jbool(d, ["enabled"], def: true)
+                k = jbool(d, ["ieee80211k"], def: true)
+                v = jbool(d, ["bss_transition", "ieee80211v"], def: true)
+                r = jbool(d, ["ieee80211r"])
+                let p = jstr(d, ["profile"]); if !p.isEmpty { profile = p }
+                let a = jnum(d, ["roam_rssi_5g", "roam_rssi_threshold"]); if a != 0 { rssi5 = a }
+                let b = jnum(d, ["roam_rssi_2g"]); if b != 0 { rssi2 = b }
+                loaded = true
+            }
+        }
+    }
+}
+
 struct MenuRow: View {
     let icon: String; let title: String; let sub: String; let color: Color
     var body: some View {
@@ -1299,42 +1400,31 @@ struct SettingsView: View {
                 }.padding(.vertical, 4)
             }
             Section("无线") {
-                NavigationLink { GenericView(title: "SSID 设置", key: "ssids") } label: {
+                NavigationLink { friendly("SSID 设置", "ssids") } label: {
                     MenuRow(icon: "wifi", title: "无线网络", sub: "主 / 访客 / IoT", color: .cyan) }
-                NavigationLink { GenericView(title: "漫游", key: "roaming") } label: {
+                NavigationLink { RoamingView() } label: {
                     MenuRow(icon: "arrow.triangle.swap", title: "漫游设置", sub: "无缝漫游", color: .mint) }
             }
             Section("上网设置") {
-                NavigationLink { GenericView(title: "WAN 接口", key: "wanif") } label: {
+                NavigationLink { friendly("WAN 接口", "wanif") } label: {
                     MenuRow(icon: "globe", title: "互联网连接", sub: "拨号状态 / 接口", color: .blue) }
-                NavigationLink { GenericView(title: "IPv6", key: "ipv6") } label: {
+                NavigationLink { friendly("IPv6", "ipv6") } label: {
                     MenuRow(icon: "6.circle", title: "IPv6", sub: "地址 / 前缀", color: .indigo) }
-                NavigationLink { GenericView(title: "LAN 设置", key: "lan") } label: {
-                    MenuRow(icon: "house.lodge", title: "局域网 LAN", sub: "网段 / 网关", color: .teal) }
-                NavigationLink { GenericView(title: "DHCP", key: "dhcp") } label: {
-                    MenuRow(icon: "list.number", title: "DHCP 服务器", sub: "租约 / 地址池", color: .cyan) }
-                NavigationLink { GenericView(title: "DNS", key: "dns") } label: {
+                NavigationLink { friendly("LAN 设置", "lan") } label: {
+                    MenuRow(icon: "house.lodge", title: "局域网 LAN", sub: "网段 / 网关", color: .teal) } label: {
                     MenuRow(icon: "text.book.closed", title: "DNS", sub: "解析设置", color: .purple) }
-                NavigationLink { GenericView(title: "路由表", key: "routes") } label: {
-                    MenuRow(icon: "arrow.triangle.branch", title: "路由表", sub: "静态路由", color: .gray) }
             }
             Section("高级设置") {
                 NavigationLink { NATView() } label: {
                     MenuRow(icon: "arrow.left.arrow.right", title: "端口转发",
                             sub: "\((s.nat["redirects"] as? [JSONDict])?.count ?? 0) 条规则", color: .orange) }
-                NavigationLink { GenericView(title: "DDNS", key: "ddns") } label: {
+                NavigationLink { friendly("DDNS", "ddns") } label: {
                     MenuRow(icon: "link", title: "DDNS", sub: "动态域名", color: .green) }
-                NavigationLink { GenericView(title: "UPnP", key: "upnp") } label: {
-                    MenuRow(icon: "bolt.horizontal", title: "UPnP", sub: "自动端口映射", color: .yellow) }
-                NavigationLink { GenericView(title: "WireGuard", key: "wireguard") } label: {
-                    MenuRow(icon: "lock.shield", title: "WireGuard", sub: "VPN 隧道", color: .mint) }
-                NavigationLink { GenericView(title: "VPN", key: "vpn") } label: {
+                NavigationLink { friendly("UPnP", "upnp") } label: {
+                    MenuRow(icon: "bolt.horizontal", title: "UPnP", sub: "自动端口映射", color: .yellow) } label: {
                     MenuRow(icon: "shield", title: "VPN", sub: "隧道状态", color: .blue) }
-                NavigationLink { GenericView(title: "QoS", key: "qos") } label: {
-                    MenuRow(icon: "speedometer", title: "QoS / SQM", sub: "智能限速", color: .pink) }
-                NavigationLink { GenericView(title: "限速规则", key: "limits") } label: {
-                    MenuRow(icon: "gauge.with.dots.needle.33percent", title: "终端限速", sub: "硬件限速槽位", color: .red) }
-                NavigationLink { GenericView(title: "连接数", key: "connections") } label: {
+                NavigationLink { friendly("QoS", "qos") } label: {
+                    MenuRow(icon: "speedometer", title: "QoS / SQM", sub: "智能限速", color: .pink) } label: {
                     MenuRow(icon: "point.3.connected.trianglepath.dotted", title: "连接跟踪", sub: "活跃连接", color: .cyan) }
                 if !s.guardCfg.isEmpty {
                     Toggle(isOn: Binding(get: { jbool(s.guardCfg, ["enabled"]) },
@@ -1350,22 +1440,10 @@ struct SettingsView: View {
                          color: jbool(s.firewall, ["flow_offloading_hw"]) ? .green : .gray)
                 }
             }
-            Section("系统") {
-                NavigationLink { GenericView(title: "资源监控", key: "resources") } label: {
-                    MenuRow(icon: "cpu", title: "资源监控", sub: "CPU / 内存", color: .purple) }
-                NavigationLink { GenericView(title: "进程", key: "processes") } label: {
-                    MenuRow(icon: "list.bullet.rectangle", title: "进程", sub: "运行中服务进程", color: .gray) }
-                NavigationLink { GenericView(title: "服务", key: "services") } label: {
-                    MenuRow(icon: "gearshape.2", title: "服务管理", sub: "启停系统服务", color: .blue) }
-                NavigationLink { GenericView(title: "日志", key: "logs") } label: {
-                    MenuRow(icon: "doc.text", title: "系统日志", sub: "运行日志", color: .teal) }
-                NavigationLink { GenericView(title: "软件包 / 商店", key: "packages") } label: {
-                    MenuRow(icon: "bag", title: "软件包 / 商店", sub: "插件安装", color: .orange) }
-                NavigationLink { GenericView(title: "存储", key: "storage") } label: {
-                    MenuRow(icon: "externaldrive", title: "存储 / USB", sub: "磁盘挂载", color: .brown) }
-                NavigationLink { GenericView(title: "备份", key: "backup") } label: {
-                    MenuRow(icon: "arrow.counterclockwise.icloud", title: "备份与恢复", sub: "配置备份", color: .indigo) }
-                NavigationLink { GenericView(title: "定时任务", key: "cron") } label: {
+            Section("系统") { label: {
+                    MenuRow(icon: "list.bullet.rectangle", title: "进程", sub: "运行中服务进程", color: .gray) } label: {
+                    MenuRow(icon: "doc.text", title: "系统日志", sub: "运行日志", color: .teal) } label: {
+                    MenuRow(icon: "externaldrive", title: "存储 / USB", sub: "磁盘挂载", color: .brown) } label: {
                     MenuRow(icon: "clock.arrow.circlepath", title: "定时任务 / 定时重启", sub: "计划任务", color: .pink) }
                 NavigationLink { PlaceholderView(title: "固件升级", icon: "arrow.down.circle",
                     text: "定制版暂无在线 OTA 源，下一版固件补版本清单。当前固件 \(fwVersion)，升级请在路由器后台上传 sysupgrade 包。") } label: {
@@ -1380,7 +1458,7 @@ struct SettingsView: View {
                 Button("恢复出厂设置", role: .destructive) { confirmFactory = true }.disabled(!s.connected)
             }
             Section {
-                Text("F7005Manager v5.0 · 远程优先 Tailscale / VPN 或 HTTPS 反代")
+                Text("F7005Manager v5.1 · 远程优先 Tailscale / VPN 或 HTTPS 反代")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
