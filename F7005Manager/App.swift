@@ -339,7 +339,7 @@ struct OverviewView: View {
                 if !s.connected {
                     Card(title: "未连接") {
                         Text(s.error.isEmpty ? "到「设置」填地址并连接" : s.error)
-                            .foregroundStyle(s.error.isEmpty ? .secondary : .red)
+                            .foregroundStyle(s.error.isEmpty ? Color.secondary : Color.red)
                         Button("重新连接") { Task { await s.connect() } }
                             .buttonStyle(.borderedProminent)
                     }
