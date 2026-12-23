@@ -1,0 +1,28 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project F7005Manager.xcodeproj -scheme F7005Manager \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package IPA
+        run: |
+          APP=$(find build -name 'F7005Manager.app' -type d | head -1)
+          echo "APP=$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r F7005Manager-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F7005Manager-unsigned-ipa
+          path: F7005Manager-unsigned.ipa
