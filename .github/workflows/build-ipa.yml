@@ -1,4 +1,4 @@
-name: Build unsigned IPA
+name: Build TrollStore IPA
 on:
   workflow_dispatch:
   push:
@@ -8,6 +8,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install ldid
+        run: brew install ldid
       - name: Build unsigned app
         run: |
           xcodebuild -project F7005Manager.xcodeproj -scheme F7005Manager \
@@ -15,14 +17,22 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             build
-      - name: Package IPA
+      - name: Fake-sign for TrollStore and package IPA
         run: |
           APP=$(find build -name 'F7005Manager.app' -type d | head -1)
           echo "APP=$APP"
+          test -n "$APP"
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          echo "CFBundleExecutable=$EXEC"
+          test -x "$APP/$EXEC"
+          ldid -Sentitlements.plist "$APP/$EXEC"
+          ldid -e "$APP/$EXEC"
+          rm -rf Payload
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -r F7005Manager-unsigned.ipa Payload
+          zip -r F7005Manager-trollstore.ipa Payload
+          unzip -l F7005Manager-trollstore.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: F7005Manager-unsigned-ipa
-          path: F7005Manager-unsigned.ipa
+          name: F7005Manager-trollstore-ipa
+          path: F7005Manager-trollstore.ipa
