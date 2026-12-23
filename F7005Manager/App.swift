@@ -1,5 +1,6 @@
 import SwiftUI
 import Security
+import Charts
 
 // MARK: - Keychain
 enum Keychain {
@@ -271,18 +272,116 @@ final class Store: ObservableObject {
     }
 }
 
+
+// MARK: - v4 Design System
+enum Theme {
+    static let accent = Color(red: 0.10, green: 0.75, blue: 1.0)
+    static let accent2 = Color(red: 0.25, green: 0.35, blue: 1.0)
+    static let mint = Color(red: 0.15, green: 0.95, blue: 0.75)
+    static let heroGradient = LinearGradient(
+        colors: [Color(red: 0.02, green: 0.10, blue: 0.28),
+                 Color(red: 0.03, green: 0.25, blue: 0.55),
+                 Color(red: 0.05, green: 0.55, blue: 0.85)],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let accentGradient = LinearGradient(
+        colors: [accent2, accent, mint], startPoint: .leading, endPoint: .trailing)
+}
+struct AppBackground: View {
+    @Environment(\.colorScheme) var scheme
+    var body: some View {
+        ZStack {
+            (scheme == .dark ? Color(red: 0.015, green: 0.03, blue: 0.08)
+                             : Color(red: 0.93, green: 0.96, blue: 1.0))
+                .ignoresSafeArea()
+            Circle().fill(Theme.accent.opacity(scheme == .dark ? 0.20 : 0.14))
+                .frame(width: 340, height: 340).blur(radius: 90)
+                .offset(x: 140, y: -320)
+            Circle().fill(Theme.accent2.opacity(scheme == .dark ? 0.18 : 0.10))
+                .frame(width: 300, height: 300).blur(radius: 100)
+                .offset(x: -160, y: 300)
+        }
+    }
+}
+struct GradientIcon: View {
+    let icon: String; let colors: [Color]; var size: CGFloat = 44
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.32, style: .continuous)
+                .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: size, height: size)
+                .shadow(color: (colors.last ?? .blue).opacity(0.45), radius: 8, y: 4)
+            Image(systemName: icon).foregroundStyle(.white)
+                .font(.system(size: size * 0.44, weight: .semibold))
+        }
+    }
+}
+struct BreathingDot: View {
+    let on: Bool
+    @State private var pulse = false
+    var body: some View {
+        ZStack {
+            Circle().fill((on ? Color.green : Color.gray).opacity(0.35))
+                .frame(width: 22, height: 22).scaleEffect(pulse ? 1.5 : 0.8)
+                .opacity(pulse ? 0 : 0.8)
+            Circle().fill(on ? Color.green : Color.gray).frame(width: 10, height: 10)
+                .shadow(color: on ? .green : .clear, radius: 6)
+        }
+        .onAppear {
+            withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true }
+        }
+    }
+}
+struct SkeletonCard: View {
+    @State private var shimmer = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.25)).frame(width: 110, height: 14)
+            RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.18)).frame(height: 16)
+            RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.14)).frame(width: 200, height: 16)
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.ultraThinMaterial))
+        .opacity(shimmer ? 0.55 : 1)
+        .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { shimmer = true } }
+    }
+}
+struct GlowRing: View {
+    @State private var spin = false
+    var body: some View {
+        ZStack {
+            Circle().stroke(Theme.accentGradient, style: StrokeStyle(lineWidth: 3, dash: [10, 14]))
+                .frame(width: 128, height: 128).rotationEffect(.degrees(spin ? 360 : 0))
+            Circle().stroke(Color.white.opacity(0.18), lineWidth: 1).frame(width: 104, height: 104)
+            Circle().fill(Color.white.opacity(0.10)).frame(width: 88, height: 88)
+                .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 1))
+            Image(systemName: "wifi.router.fill").font(.system(size: 40, weight: .medium))
+                .foregroundStyle(.white).shadow(color: Theme.accent, radius: 14)
+        }
+        .onAppear { withAnimation(.linear(duration: 24).repeatForever(autoreverses: false)) { spin = true } }
+    }
+}
+
 // MARK: - Theme components
 struct Card<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 3).fill(Theme.accentGradient).frame(width: 4, height: 16)
+                Text(title).font(.subheadline.weight(.bold)).tracking(0.5)
+                Spacer()
+            }
             content
         }
-        .padding(16)
+        .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18).fill(Color(.secondarySystemGroupedBackground)))
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.ultraThinMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(LinearGradient(colors: [.white.opacity(0.35), Theme.accent.opacity(0.25)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                .shadow(color: .black.opacity(0.12), radius: 18, y: 8))
     }
 }
 struct KV: View {
@@ -306,7 +405,7 @@ struct EmptyState: View {
     let icon: String; let text: String
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: icon).font(.system(size: 36)).foregroundStyle(.tertiary)
+            GradientIcon(icon: icon, colors: [Theme.accent2, Theme.accent], size: 64)
             Text(text).foregroundStyle(.secondary).font(.subheadline)
         }.frame(maxWidth: .infinity).padding(.vertical, 40)
     }
@@ -314,23 +413,23 @@ struct EmptyState: View {
 struct Sparkline: View {
     let rx: [Double]; let tx: [Double]
     var body: some View {
-        GeometryReader { geo in
-            let maxV = max(rx.max() ?? 1, tx.max() ?? 1, 1)
-            ZStack {
-                path(rx, geo.size, maxV).stroke(Color.cyan, lineWidth: 2)
-                path(tx, geo.size, maxV).stroke(Color.orange, lineWidth: 2)
+        Chart {
+            ForEach(rx.indices, id: \.self) { i in
+                AreaMark(x: .value("t", i), y: .value("rx", rx[i]))
+                    .foregroundStyle(LinearGradient(colors: [.cyan.opacity(0.45), .cyan.opacity(0.02)],
+                                                    startPoint: .top, endPoint: .bottom))
+                    .interpolationMethod(.catmullRom)
+                LineMark(x: .value("t", i), y: .value("rx", rx[i]))
+                    .foregroundStyle(.cyan).interpolationMethod(.catmullRom).lineStyle(StrokeStyle(lineWidth: 2.5))
             }
-        }.frame(height: 72)
-    }
-    func path(_ vals: [Double], _ size: CGSize, _ maxV: Double) -> Path {
-        Path { p in
-            guard vals.count > 1 else { return }
-            for (i, v) in vals.enumerated() {
-                let x = size.width * CGFloat(i) / CGFloat(vals.count - 1)
-                let y = size.height - size.height * CGFloat(v / maxV) * 0.92 - 2
-                if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
+            ForEach(tx.indices, id: \.self) { i in
+                LineMark(x: .value("t", i), y: .value("tx", tx[i]))
+                    .foregroundStyle(.orange).interpolationMethod(.catmullRom).lineStyle(StrokeStyle(lineWidth: 2))
             }
         }
+        .chartXAxis(.hidden).chartYAxis(.hidden)
+        .frame(height: 96)
+        .animation(.easeInOut(duration: 0.6), value: rx.last)
     }
 }
 struct RingGauge: View {
@@ -342,6 +441,7 @@ struct RingGauge: View {
                 Circle().trim(from: 0, to: min(max(pct, 0), 1))
                     .stroke(color, style: StrokeStyle(lineWidth: 9, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .animation(.easeInOut(duration: 0.8), value: pct)
                 Text(value).font(.caption.weight(.bold))
             }.frame(width: 74, height: 74)
             Text(label).font(.caption).foregroundStyle(.secondary)
@@ -366,6 +466,7 @@ struct OverviewView: View {
         ScrollView {
             VStack(spacing: 14) {
                 header
+                if s.busy && s.overview.isEmpty { SkeletonCard(); SkeletonCard() }
                 if !s.connected {
                     Card(title: "未连接") {
                         Text(s.error.isEmpty ? "到「设置」填地址并连接" : s.error)
@@ -381,26 +482,54 @@ struct OverviewView: View {
                 quickCard
             }.padding(16)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(AppBackground())
         .navigationTitle("首页")
         .refreshable { await s.refreshAll() }
     }
     var header: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(LinearGradient(colors: [.blue, .cyan], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 52, height: 52)
-                Image(systemName: "wifi.router").foregroundStyle(.white).font(.title2)
+        let rx = history.map { jnum($0, ["rx_bps"]) }.last ?? 0
+        let tx = history.map { jnum($0, ["tx_bps"]) }.last ?? 0
+        return VStack(spacing: 16) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("F7005MV3").font(.title.weight(.heavy)).foregroundStyle(.white)
+                    Text(s.connected ? "网络运行正常" : "未连接路由器")
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.75))
+                }
+                Spacer()
+                BreathingDot(on: s.connected)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text("F7005MV3").font(.title3.weight(.bold))
-                Text(s.connected ? s.activeBase : "未连接")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            GlowRing().padding(.vertical, 2)
+            HStack(spacing: 0) {
+                VStack(spacing: 3) {
+                    Label("下载", systemImage: "arrow.down.circle.fill")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.cyan)
+                    Text(fmtRate(rx)).font(.title3.weight(.heavy)).foregroundStyle(.white).monospacedDigit()
+                }.frame(maxWidth: .infinity)
+                Divider().frame(height: 40).overlay(Color.white.opacity(0.25))
+                VStack(spacing: 3) {
+                    Label("上传", systemImage: "arrow.up.circle.fill")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                    Text(fmtRate(tx)).font(.title3.weight(.heavy)).foregroundStyle(.white).monospacedDigit()
+                }.frame(maxWidth: .infinity)
+                Divider().frame(height: 40).overlay(Color.white.opacity(0.25))
+                VStack(spacing: 3) {
+                    Label("终端", systemImage: "iphone")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.mint)
+                    Text("\(s.clients.filter { jbool($0, ["online"], def: true) }.count) 台")
+                        .font(.title3.weight(.heavy)).foregroundStyle(.white)
+                }.frame(maxWidth: .infinity)
             }
-            Spacer()
-            Circle().fill(s.connected ? Color.green : Color.gray).frame(width: 10, height: 10)
+            .padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.10)))
         }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.heroGradient)
+                .overlay(Circle().fill(Theme.accent.opacity(0.35)).frame(width: 220, height: 220)
+                    .blur(radius: 70).offset(x: 120, y: -90))
+                .shadow(color: Theme.accent2.opacity(0.45), radius: 24, y: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
     var quickCard: some View {
         Card(title: "快捷入口") {
@@ -415,16 +544,13 @@ struct OverviewView: View {
                 quick("doc.text", "日志", .gray)
                 quick("bag", "商店", .purple)
             }
-            Text("入口在底部「设备 / Mesh / 网络 / 更多」标签中")
+            Text("功能在底部标签页中")
                 .font(.caption2).foregroundStyle(.tertiary)
         }
     }
     func quick(_ icon: String, _ label: String, _ color: Color) -> some View {
         VStack(spacing: 6) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12).fill(color.opacity(0.15)).frame(width: 48, height: 48)
-                Image(systemName: icon).foregroundStyle(color).font(.title3)
-            }
+            GradientIcon(icon: icon, colors: [color, color.opacity(0.65)], size: 50)
             Text(label).font(.caption)
         }
     }
@@ -517,7 +643,7 @@ struct OverviewView: View {
                     KV(k: "主要原因", v: jstr(first, ["reason"]))
                 }
             } else {
-                Text("健康数据待固件 v4.3.4").font(.caption).foregroundStyle(.secondary)
+                Text("健康数据待新版固件").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -556,13 +682,9 @@ struct ClientsView: View {
                     ClientDetail(c: c)
                 } label: {
                     HStack(spacing: 12) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill((online ? Color.cyan : Color.gray).opacity(0.15))
-                                .frame(width: 40, height: 40)
-                            Image(systemName: clientIcon(c))
-                                .foregroundStyle(online ? .cyan : .gray)
-                        }
+                        GradientIcon(icon: clientIcon(c),
+                                     colors: online ? [Theme.accent2, Theme.accent] : [.gray, .gray.opacity(0.6)],
+                                     size: 44)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(jstr(c, ["hostname", "name", "dhcp_hostname"]).isEmpty
                                  ? jstr(c, ["ip"]) : jstr(c, ["hostname", "name", "dhcp_hostname"]))
@@ -571,11 +693,13 @@ struct ClientsView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Circle().fill(online ? Color.green : Color.gray).frame(width: 8, height: 8)
+                        BreathingDot(on: online)
                     }.padding(.vertical, 2)
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppBackground())
         .navigationTitle("终端 \(s.clients.filter { jbool($0, ["online"], def: true) }.count)")
         .searchable(text: $query, prompt: "搜索名称 / IP / MAC")
         .refreshable { await s.refreshAll() }
@@ -686,9 +810,10 @@ struct MeshView: View {
                                 VStack(spacing: 4) {
                                     Image(systemName: "arrow.down").font(.caption2).foregroundStyle(.tertiary)
                                     ZStack {
-                                        Circle().fill(Color.cyan.opacity(0.15)).frame(width: 52, height: 52)
+                                        Circle().fill(Theme.accentGradient).frame(width: 56, height: 56)
+                                            .shadow(color: Theme.accent.opacity(0.6), radius: 12)
                                         Image(systemName: "antenna.radiowaves.left.and.right")
-                                            .foregroundStyle(.cyan)
+                                            .foregroundStyle(.white)
                                     }
                                     Text(nodeName(n)).font(.caption.weight(.medium))
                                         .lineLimit(1)
@@ -717,7 +842,7 @@ struct MeshView: View {
                 }
             }.padding(16)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(AppBackground())
         .navigationTitle("Mesh")
         .refreshable { await s.refreshAll() }
     }
@@ -829,6 +954,8 @@ struct NATView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppBackground())
         .navigationTitle("端口转发")
         .toolbar {
             Button { showAdd = true } label: { Image(systemName: "plus") }
@@ -906,6 +1033,8 @@ struct SystemView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppBackground())
         .navigationTitle("系统")
         .confirmationDialog("确定重启路由器？", isPresented: $confirmReboot) {
             Button("重启", role: .destructive) { Task { await s.reboot() } }
@@ -920,17 +1049,17 @@ struct ContentView: View {
     var body: some View {
         TabView {
             NavigationStack { OverviewView() }
-                .tabItem { Label("首页", systemImage: "house") }
+                .tabItem { Label("首页", systemImage: "house.fill") }
             NavigationStack { ClientsView() }
-                .tabItem { Label("设备", systemImage: "iphone") }
+                .tabItem { Label("设备", systemImage: "iphone.gen3") }
             NavigationStack { MeshView() }
                 .tabItem { Label("Mesh", systemImage: "antenna.radiowaves.left.and.right") }
             NavigationStack { NetworkView() }
-                .tabItem { Label("网络", systemImage: "network") }
+                .tabItem { Label("网络", systemImage: "globe") }
             NavigationStack { MoreView() }
-                .tabItem { Label("更多", systemImage: "ellipsis.circle") }
+                .tabItem { Label("更多", systemImage: "square.grid.2x2.fill") }
         }
-        .tint(.cyan)
+        .tint(Theme.accent)
         .environmentObject(store)
         .task {
             if !store.password.isEmpty { await store.connect() }
@@ -1006,10 +1135,7 @@ struct MenuRow: View {
     let icon: String; let title: String; let sub: String; let color: Color
     var body: some View {
         HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9).fill(color.opacity(0.15)).frame(width: 36, height: 36)
-                Image(systemName: icon).foregroundStyle(color)
-            }
+            GradientIcon(icon: icon, colors: [color, color.opacity(0.6)], size: 38)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).fontWeight(.medium)
                 if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary) }
@@ -1086,6 +1212,8 @@ struct NetworkView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppBackground())
         .navigationTitle("网络")
         .refreshable { await s.refreshAll() }
     }
@@ -1150,10 +1278,12 @@ struct MoreView: View {
                     .disabled(!s.connected)
             }
             Section {
-                Text("F7005Manager v3.0 · 远程优先 Tailscale / VPN 或 HTTPS 反代")
+                Text("F7005Manager v4.0 · 远程优先 Tailscale / VPN 或 HTTPS 反代")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppBackground())
         .navigationTitle("更多")
         .refreshable { await s.refreshAll() }
         .confirmationDialog("确定重启路由器？", isPresented: $confirmReboot) {

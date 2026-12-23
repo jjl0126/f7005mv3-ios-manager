@@ -15,9 +15,11 @@ def render(size):
         if 0 <= x < size and 0 <= y < size:
             i = (y*size+x)*3; px[i:i+3] = bytes(rgb)
     for y in range(size):
-        t = y/size
-        base = (int(10+10*t), int(16+40*t), int(38+90*t))
         for x in range(size):
+            t = (x+y)/(2*size)
+            d = math.hypot(x/size-0.5, y/size-0.42)
+            glow = max(0.0, 1-d*1.9)
+            base = (int(4+18*t+30*glow), int(8+55*t+95*glow), int(26+110*t+120*glow))
             put(x, y, base)
     s = size/1024.0
     def disc(cx, cy, r, rgb):
@@ -35,16 +37,17 @@ def render(size):
         steps = int(max(abs(x2-x1), abs(y2-y1))*s)+1
         for i in range(steps+1):
             disc(x1+(x2-x1)*i/steps, y1+(y2-y1)*i/steps, w/2, rgb)
-    cyan=(80,220,255); light=(120,230,255)
+    cyan=(90,225,255); light=(170,245,255)
     for (x,y) in [(205,300),(819,300),(512,150)]:
         line(x,y,512,560,5,(40,90,140))
-    for r in (150,245,340): arc(512,560,r,34,cyan)
+    for r,c in [(150,(120,255,220)),(245,(80,225,255)),(340,(70,150,255))]:
+        arc(512,560,r,52,(20,80,150)); arc(512,560,r,34,c)
     for (x,y) in [(205,300),(819,300),(512,150)]: disc(x,y,26,light)
     disc(512,560,52,(255,255,255)); disc(512,560,30,(0,170,255))
     # router body
     for y in range(int(700*s), int(820*s)):
         for x in range(int(232*s), int(792*s)):
-            put(x,y,(18,28,58))
+            put(x,y,(24,42,86))
     for i,x in enumerate([330,450,570,690]):
         disc(x,760,22,(70,255,170) if i<3 else (255,190,70))
     return px
