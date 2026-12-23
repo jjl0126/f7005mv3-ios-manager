@@ -32,3 +32,6 @@ Bundle ID：com.shenlan.f7005mv3manager（可改）
 用 F7005Manager-trollstore.ipa（ldid 伪签名版），巨魔直接安装，永久有效不用续签。未签名版巨魔会解析错误，不要用。
 
 <!-- v2.0 rebuild -->
+
+## v3.0
+TP-Link Tether depth redesign.
