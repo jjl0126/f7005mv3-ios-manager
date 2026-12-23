@@ -27,3 +27,6 @@ GitHub Actions（macos-14）自动构建，产物 F7005Manager-unsigned.ipa。
 - 自签证书才打开「允许自签证书」，有中间人风险，优先正规证书/VPN。
 
 Bundle ID：com.shenlan.f7005mv3manager（可改）
+
+## 安装（巨魔 TrollStore）
+用 F7005Manager-trollstore.ipa（ldid 伪签名版），巨魔直接安装，永久有效不用续签。未签名版巨魔会解析错误，不要用。
