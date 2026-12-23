@@ -683,14 +683,75 @@ struct PlaceholderView: View {
 }
 
 // MARK: - Devices (ASUS-style)
+// Device identification: title is device info, never an IP address.
+// Priority: firmware display_name > custom note > DHCP hostname >
+// MAC OUI vendor + type > unknown device + MAC tail.
+func isIPLike(_ v: String) -> Bool {
+    let t = v.trimmingCharacters(in: .whitespaces)
+    if t.isEmpty || t == "*" { return true }
+    let parts = t.split(separator: ".")
+    if parts.count == 4 && parts.allSatisfy({ Int($0) != nil }) { return true }
+    return t.contains(":") && t.contains("::")
+}
+func ouiVendor(_ mac: String) -> String {
+    let p = String(mac.lowercased().prefix(8))
+    let table: [String: String] = [
+        "78:df:72":"小米","c4:93:bb":"小米","64:09:80":"小米","78:11:dc":"小米","8c:be:be":"小米","f0:b4:29":"小米",
+        "00:e0:fc":"华为","04:bd:70":"华为","08:19:a6":"华为","18:c5:8a":"华为","24:31:54":"华为","28:31:52":"华为",
+        "00:0a:eb":"TP-Link","14:cc:20":"TP-Link","30:b5:c2":"TP-Link","50:c7:bf":"TP-Link","54:c8:0f":"TP-Link","60:32:b1":"TP-Link",
+        "bc:6c:96":"腾达","00:b0:0c":"腾达","c8:3a:35":"腾达",
+        "00:19:c6":"中兴","d4:76:ea":"中兴","08:18:1a":"中兴","34:4b:50":"中兴","48:28:2f":"中兴","68:72:51":"中兴",
+        "24:0a:c4":"乐鑫ESP智能设备","24:6f:28":"乐鑫ESP智能设备","30:ae:a4":"乐鑫ESP智能设备","3c:71:bf":"乐鑫ESP智能设备",
+        "84:cc:a8":"乐鑫ESP智能设备","a4:cf:12":"乐鑫ESP智能设备","cc:50:e3":"乐鑫ESP智能设备","dc:4f:22":"乐鑫ESP智能设备","ec:fa:bc":"乐鑫ESP智能设备",
+        "44:19:b6":"海康威视摄像头","54:c4:15":"海康威视摄像头","3c:ef:8c":"大华摄像头","90:02:a9":"大华摄像头",
+        "08:d2:61":"美的智能设备","e8:4a:54":"美的智能设备","08:2f:e6":"天猫精灵","78:da:07":"天猫精灵",
+        "00:14:22":"戴尔电脑","18:03:73":"戴尔电脑","3c:d9:2b":"惠普电脑","54:ee:75":"联想电脑","04:d9:f5":"华硕电脑",
+        "00:50:f2":"微软设备","00:09:bf":"任天堂","f4:f5:d8":"Google设备","74:75:48":"亚马逊设备","84:d6:d0":"亚马逊设备",
+        "00:e0:4c":"瑞昱网卡设备","52:54:00":"虚拟机","00:0c:29":"虚拟机","00:50:56":"虚拟机","08:00:27":"虚拟机",
+    ]
+    if let v = table[p] { return v }
+    // Apple / Samsung / Intel have very large OUI blocks; firmware display_name covers most.
+    return ""
+}
+func deviceDisplayName(_ c: JSONDict) -> String {
+    for k in ["display_name", "note", "nickname", "hostname", "name", "dhcp_hostname"] {
+        let v = jstr(c, [k]).trimmingCharacters(in: .whitespaces)
+        if !isIPLike(v) { return v }
+    }
+    let mac = jstr(c, ["mac", "macaddr"]).lowercased()
+    let tail = mac.count >= 5 ? String(mac.suffix(5)).uppercased() : mac.uppercased()
+    let vendor = jstr(c, ["vendor"])
+    if !vendor.isEmpty {
+        let t = jstr(c, ["device_type"])
+        return t.isEmpty || t == "未知类型" ? "\(vendor) · \(tail)" : "\(vendor)\(t) · \(tail)"
+    }
+    let v = ouiVendor(mac)
+    if !v.isEmpty { return "\(v) · \(tail)" }
+    return tail.isEmpty ? "未知设备" : "未知设备 · \(tail)"
+}
+func deviceSubtitle(_ c: JSONDict) -> String {
+    var parts: [String] = []
+    let t = jstr(c, ["device_type", "category"])
+    if !t.isEmpty && t != "未知类型" { parts.append(t) }
+    let ip = jstr(c, ["ip"]); if !ip.isEmpty { parts.append(ip) }
+    let mac = jstr(c, ["mac", "macaddr"]); if !mac.isEmpty { parts.append(mac) }
+    let acc = jstr(c, ["access_type", "interface"]); if !acc.isEmpty { parts.append(acc) }
+    return parts.joined(separator: " · ")
+}
+
 func clientIcon(_ c: JSONDict) -> String {
-    let name = jstr(c, ["hostname", "name", "category", "device_type"]).lowercased()
+    let name = (deviceDisplayName(c) + " " + jstr(c, ["hostname", "name", "category", "device_type", "vendor"])).lowercased()
     if name.contains("iphone") || name.contains("phone") || name.contains("android") { return "iphone" }
     if name.contains("ipad") || name.contains("pad") { return "ipad" }
     if name.contains("mac") || name.contains("pc") || name.contains("laptop") || name.contains("desktop") { return "laptopcomputer" }
     if name.contains("tv") { return "tv" }
     if name.contains("printer") { return "printer" }
-    if name.contains("camera") || name.contains("cam") { return "video" }
+    if name.contains("camera") || name.contains("cam") || name.contains("摄像头") { return "video" }
+    if name.contains("电视") || name.contains("盒子") { return "tv" }
+    if name.contains("音箱") || name.contains("天猫精灵") { return "hifispeaker" }
+    if name.contains("智能") || name.contains("esp") || name.contains("iot") { return "sensor" }
+    if name.contains("路由器") || name.contains("router") { return "wifi.router" }
+    if name.contains("手机") || name.contains("平板") { return "iphone" }
     return jstr(c, ["access_type"]).contains("wireless") ? "wifi" : "cable.connector"
 }
 func isWireless(_ c: JSONDict) -> Bool {
@@ -707,7 +768,7 @@ struct DevicesView: View {
             return jnum($0, ["download_bit_s"]) > jnum($1, ["download_bit_s"])
         }
         if query.isEmpty { return sorted }
-        return sorted.filter { jstr($0, ["hostname", "name", "ip", "mac"]).lowercased().contains(query.lowercased()) }
+        return sorted.filter { (deviceDisplayName($0) + " " + jstr($0, ["hostname", "name", "vendor", "device_type", "ip", "mac"])).lowercased().contains(query.lowercased()) }
     }
     var body: some View {
         List {
@@ -734,11 +795,10 @@ struct DevicesView: View {
                              colors: online ? [Theme.accent2, Theme.accent] : [.gray, .gray.opacity(0.6)], size: 46)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(jstr(c, ["hostname", "name", "dhcp_hostname"]).isEmpty
-                             ? jstr(c, ["ip"]) : jstr(c, ["hostname", "name", "dhcp_hostname"])).fontWeight(.medium)
+                        Text(deviceDisplayName(c)).fontWeight(.medium)
                         if jbool(c, ["blocked"]) { Pill(text: "已封锁", color: .red) }
                     }
-                    Text("\(jstr(c, ["ip"])) · \(jstr(c, ["access_type", "interface"]))")
+                    Text(deviceSubtitle(c))
                         .font(.caption).foregroundStyle(.secondary)
                     if jnum(c, ["download_bit_s"]) > 0 || jnum(c, ["upload_bit_s"]) > 0 {
                         Text("↓ \(fmtRate(jnum(c, ["download_bit_s"])))  ↑ \(fmtRate(jnum(c, ["upload_bit_s"])))")
@@ -763,7 +823,7 @@ struct ClientDetail: View {
                 HStack(spacing: 14) {
                     GradientIcon(icon: clientIcon(c), colors: [Theme.accent2, Theme.accent], size: 58)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(jstr(c, ["hostname", "name", "dhcp_hostname"]).isEmpty ? "未知设备" : jstr(c, ["hostname", "name", "dhcp_hostname"]))
+                        Text(deviceDisplayName(c))
                             .font(.headline)
                         HStack(spacing: 6) {
                             BreathingDot(on: jbool(c, ["online"], def: true))
@@ -774,6 +834,9 @@ struct ClientDetail: View {
                 }.padding(.vertical, 4)
             }
             Section("详情") {
+                if !jstr(c, ["vendor"]).isEmpty { KV(k: "厂商", v: jstr(c, ["vendor"])) }
+                if !jstr(c, ["device_type"]).isEmpty { KV(k: "设备类型", v: jstr(c, ["device_type"])) }
+                if !jstr(c, ["hostname", "dhcp_hostname"]).isEmpty { KV(k: "主机名", v: jstr(c, ["hostname", "dhcp_hostname"])) }
                 KV(k: "IP", v: jstr(c, ["ip"]).isEmpty ? "--" : jstr(c, ["ip"]))
                 KV(k: "MAC", v: jstr(c, ["mac", "macaddr"]).isEmpty ? "--" : jstr(c, ["mac", "macaddr"]))
                 KV(k: "接入", v: jstr(c, ["access_type", "interface"]).isEmpty ? "--" : jstr(c, ["access_type", "interface"]))
@@ -830,6 +893,50 @@ struct ClientDetail: View {
 struct MeshView: View {
     @EnvironmentObject var s: Store
     @State private var msg = ""
+    @State private var expanded: Set<String> = []
+    var onlineClients: [JSONDict] { s.clients.filter { jbool($0, ["online"], def: true) } }
+    var mainClients: [JSONDict] { onlineClients.filter { !isWireless($0) } }
+    var wirelessClients: [JSONDict] { onlineClients.filter { isWireless($0) } }
+    func clients(for node: JSONDict, index: Int) -> [JSONDict] {
+        let ids = [jstr(node, ["ip", "host"]), jstr(node, ["mac", "al_mac", "alMac"])].filter { !$0.isEmpty }
+        let matched = wirelessClients.filter { c in
+            let refs = [jstr(c, ["ap_ip", "node_ip", "parent_ip"]), jstr(c, ["ap_mac", "node_mac", "parent_mac", "bssid"])]
+            return refs.contains { ids.contains($0) }
+        }
+        if !matched.isEmpty { return matched }
+        // No per-AP attribution from firmware: single node takes all wireless,
+        // multiple nodes show wireless under first node rather than duplicating.
+        return index == 0 ? wirelessClients : []
+    }
+    @ViewBuilder
+    func terminalGroup(title: String, clients: [JSONDict], key: String) -> some View {
+        if !clients.isEmpty {
+            let shown = expanded.contains(key) ? clients : Array(clients.prefix(6))
+            VStack(spacing: 8) {
+                Text("\(title)（\(clients.count)）").font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary).padding(.top, 8)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    ForEach(shown.indices, id: \.self) { i in
+                        let c = shown[i]
+                        NavigationLink { ClientDetail(c: c) } label: {
+                            VStack(spacing: 4) {
+                                GradientIcon(icon: clientIcon(c),
+                                             colors: isWireless(c) ? [.teal, Theme.accent] : [.gray, Theme.accent2], size: 42)
+                                Text(deviceDisplayName(c)).font(.caption2.weight(.medium))
+                                    .foregroundStyle(.primary).lineLimit(1)
+                                Text(jstr(c, ["ip"])).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                }
+                if clients.count > 6 {
+                    Button(expanded.contains(key) ? "收起" : "展开全部 \(clients.count) 台") {
+                        withAnimation { if expanded.contains(key) { expanded.remove(key) } else { expanded.insert(key) } }
+                    }.font(.caption.weight(.semibold))
+                }
+            }
+        }
+    }
     var nodes: [JSONDict] {
         if let n = s.mesh["nodes"] as? [JSONDict], !n.isEmpty { return n }
         return findArrays(s.mesh).max(by: { $0.count < $1.count }) ?? []
@@ -840,18 +947,24 @@ struct MeshView: View {
                 Card(title: "Mesh 拓扑") {
                     VStack(spacing: 0) {
                         nodeBubble(icon: "wifi.router.fill", name: "主路由", sub: "F7005MV3", main: true)
+                        terminalGroup(title: "主路由有线设备", clients: mainClients, key: "main")
                         if nodes.isEmpty {
-                            EmptyState(icon: "antenna.radiowaves.left.and.right", text: "暂无 Mesh 节点")
+                            if wirelessClients.isEmpty {
+                                EmptyState(icon: "antenna.radiowaves.left.and.right", text: "暂无 Mesh 节点")
+                            } else {
+                                FlowLine()
+                                nodeBubble(icon: "antenna.radiowaves.left.and.right", name: "无线接入", sub: "\(wirelessClients.count) 台设备", main: false)
+                                terminalGroup(title: "无线设备", clients: wirelessClients, key: "wifi")
+                            }
                         } else {
-                            HStack(alignment: .top, spacing: 10) {
-                                ForEach(nodes.indices, id: \.self) { i in
-                                    VStack(spacing: 0) {
-                                        FlowLine()
-                                        nodeBubble(icon: "antenna.radiowaves.left.and.right",
-                                                   name: nodeName(nodes[i]),
-                                                   sub: jstr(nodes[i], ["ip", "host"]), main: false)
-                                    }.frame(maxWidth: .infinity)
-                                }
+                            ForEach(nodes.indices, id: \.self) { i in
+                                FlowLine()
+                                nodeBubble(icon: "antenna.radiowaves.left.and.right",
+                                           name: nodeName(nodes[i]),
+                                           sub: jstr(nodes[i], ["ip", "host"]), main: false)
+                                terminalGroup(title: "\(nodeName(nodes[i])) 下设备",
+                                              clients: clients(for: nodes[i], index: i),
+                                              key: "node\(i)")
                             }
                         }
                     }.frame(maxWidth: .infinity)
