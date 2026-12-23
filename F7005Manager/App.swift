@@ -574,22 +574,22 @@ struct HomeView: View {
         Card(title: "功能") {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()),
                                 GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                NavigationLink { GenericView(title: "流量分析", key: "history") } label {
+                NavigationLink { GenericView(title: "流量分析", key: "history") } label: {
                     feat("chart.bar.xaxis", "流量分析", .cyan) }
                 NavigationLink { PlaceholderView(title: "家长控制", icon: "person.2.badge.gearshape",
-                    text: "固件暂无定时/域名过滤策略接口，下一版固件补。当前可在设备详情里限速/拉黑。") } label {
+                    text: "固件暂无定时/域名过滤策略接口，下一版固件补。当前可在设备详情里限速/拉黑。") } label: {
                     feat("person.2.badge.gearshape", "家长控制", .pink) }
-                NavigationLink { NATView() } label { feat("arrow.left.arrow.right", "端口转发", .orange) }
-                NavigationLink { GenericView(title: "访客网络", key: "ssids") } label {
+                NavigationLink { NATView() } label: { feat("arrow.left.arrow.right", "端口转发", .orange) }
+                NavigationLink { GenericView(title: "访客网络", key: "ssids") } label: {
                     feat("person.3", "访客网络", .teal) }
-                NavigationLink { GenericView(title: "QoS", key: "qos") } label {
+                NavigationLink { GenericView(title: "QoS", key: "qos") } label: {
                     feat("speedometer", "QoS", .red) }
                 NavigationLink { PlaceholderView(title: "网络测速", icon: "gauge.with.dots.needle.100percent",
-                    text: "固件暂无测速接口，下一版固件补。首页仪表为实时流量。") } label {
+                    text: "固件暂无测速接口，下一版固件补。首页仪表为实时流量。") } label: {
                     feat("gauge.with.dots.needle.100percent", "测速", .green) }
-                NavigationLink { GenericView(title: "DDNS", key: "ddns") } label {
+                NavigationLink { GenericView(title: "DDNS", key: "ddns") } label: {
                     feat("link", "DDNS", .mint) }
-                NavigationLink { GenericView(title: "VPN", key: "vpn") } label {
+                NavigationLink { GenericView(title: "VPN", key: "vpn") } label: {
                     feat("lock.shield", "VPN", .blue) }
             }
             .buttonStyle(.plain)
@@ -987,9 +987,9 @@ struct MeshView: View {
                     }.appear(Double(i) * 0.06 + 0.05)
                 }
                 Card(title: "无线设置") {
-                    NavigationLink { GenericView(title: "SSID 设置", key: "ssids") } label {
+                    NavigationLink { GenericView(title: "SSID 设置", key: "ssids") } label: {
                         MenuRow(icon: "wifi", title: "SSID 设置", sub: "主 / 访客 / IoT 多 SSID 同步", color: .cyan) }
-                    NavigationLink { GenericView(title: "漫游", key: "roaming") } label {
+                    NavigationLink { GenericView(title: "漫游", key: "roaming") } label: {
                         MenuRow(icon: "arrow.triangle.swap", title: "漫游设置", sub: "无缝漫游", color: .mint) }
                 }.buttonStyle(.plain).appear(0.15)
             }.padding(16)
@@ -1299,42 +1299,42 @@ struct SettingsView: View {
                 }.padding(.vertical, 4)
             }
             Section("无线") {
-                NavigationLink { GenericView(title: "SSID 设置", key: "ssids") } label {
+                NavigationLink { GenericView(title: "SSID 设置", key: "ssids") } label: {
                     MenuRow(icon: "wifi", title: "无线网络", sub: "主 / 访客 / IoT", color: .cyan) }
-                NavigationLink { GenericView(title: "漫游", key: "roaming") } label {
+                NavigationLink { GenericView(title: "漫游", key: "roaming") } label: {
                     MenuRow(icon: "arrow.triangle.swap", title: "漫游设置", sub: "无缝漫游", color: .mint) }
             }
             Section("上网设置") {
-                NavigationLink { GenericView(title: "WAN 接口", key: "wanif") } label {
+                NavigationLink { GenericView(title: "WAN 接口", key: "wanif") } label: {
                     MenuRow(icon: "globe", title: "互联网连接", sub: "拨号状态 / 接口", color: .blue) }
-                NavigationLink { GenericView(title: "IPv6", key: "ipv6") } label {
+                NavigationLink { GenericView(title: "IPv6", key: "ipv6") } label: {
                     MenuRow(icon: "6.circle", title: "IPv6", sub: "地址 / 前缀", color: .indigo) }
-                NavigationLink { GenericView(title: "LAN 设置", key: "lan") } label {
+                NavigationLink { GenericView(title: "LAN 设置", key: "lan") } label: {
                     MenuRow(icon: "house.lodge", title: "局域网 LAN", sub: "网段 / 网关", color: .teal) }
-                NavigationLink { GenericView(title: "DHCP", key: "dhcp") } label {
+                NavigationLink { GenericView(title: "DHCP", key: "dhcp") } label: {
                     MenuRow(icon: "list.number", title: "DHCP 服务器", sub: "租约 / 地址池", color: .cyan) }
-                NavigationLink { GenericView(title: "DNS", key: "dns") } label {
+                NavigationLink { GenericView(title: "DNS", key: "dns") } label: {
                     MenuRow(icon: "text.book.closed", title: "DNS", sub: "解析设置", color: .purple) }
-                NavigationLink { GenericView(title: "路由表", key: "routes") } label {
+                NavigationLink { GenericView(title: "路由表", key: "routes") } label: {
                     MenuRow(icon: "arrow.triangle.branch", title: "路由表", sub: "静态路由", color: .gray) }
             }
             Section("高级设置") {
-                NavigationLink { NATView() } label {
+                NavigationLink { NATView() } label: {
                     MenuRow(icon: "arrow.left.arrow.right", title: "端口转发",
                             sub: "\((s.nat["redirects"] as? [JSONDict])?.count ?? 0) 条规则", color: .orange) }
-                NavigationLink { GenericView(title: "DDNS", key: "ddns") } label {
+                NavigationLink { GenericView(title: "DDNS", key: "ddns") } label: {
                     MenuRow(icon: "link", title: "DDNS", sub: "动态域名", color: .green) }
-                NavigationLink { GenericView(title: "UPnP", key: "upnp") } label {
+                NavigationLink { GenericView(title: "UPnP", key: "upnp") } label: {
                     MenuRow(icon: "bolt.horizontal", title: "UPnP", sub: "自动端口映射", color: .yellow) }
-                NavigationLink { GenericView(title: "WireGuard", key: "wireguard") } label {
+                NavigationLink { GenericView(title: "WireGuard", key: "wireguard") } label: {
                     MenuRow(icon: "lock.shield", title: "WireGuard", sub: "VPN 隧道", color: .mint) }
-                NavigationLink { GenericView(title: "VPN", key: "vpn") } label {
+                NavigationLink { GenericView(title: "VPN", key: "vpn") } label: {
                     MenuRow(icon: "shield", title: "VPN", sub: "隧道状态", color: .blue) }
-                NavigationLink { GenericView(title: "QoS", key: "qos") } label {
+                NavigationLink { GenericView(title: "QoS", key: "qos") } label: {
                     MenuRow(icon: "speedometer", title: "QoS / SQM", sub: "智能限速", color: .pink) }
-                NavigationLink { GenericView(title: "限速规则", key: "limits") } label {
+                NavigationLink { GenericView(title: "限速规则", key: "limits") } label: {
                     MenuRow(icon: "gauge.with.dots.needle.33percent", title: "终端限速", sub: "硬件限速槽位", color: .red) }
-                NavigationLink { GenericView(title: "连接数", key: "connections") } label {
+                NavigationLink { GenericView(title: "连接数", key: "connections") } label: {
                     MenuRow(icon: "point.3.connected.trianglepath.dotted", title: "连接跟踪", sub: "活跃连接", color: .cyan) }
                 if !s.guardCfg.isEmpty {
                     Toggle(isOn: Binding(get: { jbool(s.guardCfg, ["enabled"]) },
@@ -1351,28 +1351,28 @@ struct SettingsView: View {
                 }
             }
             Section("系统") {
-                NavigationLink { GenericView(title: "资源监控", key: "resources") } label {
+                NavigationLink { GenericView(title: "资源监控", key: "resources") } label: {
                     MenuRow(icon: "cpu", title: "资源监控", sub: "CPU / 内存", color: .purple) }
-                NavigationLink { GenericView(title: "进程", key: "processes") } label {
+                NavigationLink { GenericView(title: "进程", key: "processes") } label: {
                     MenuRow(icon: "list.bullet.rectangle", title: "进程", sub: "运行中服务进程", color: .gray) }
-                NavigationLink { GenericView(title: "服务", key: "services") } label {
+                NavigationLink { GenericView(title: "服务", key: "services") } label: {
                     MenuRow(icon: "gearshape.2", title: "服务管理", sub: "启停系统服务", color: .blue) }
-                NavigationLink { GenericView(title: "日志", key: "logs") } label {
+                NavigationLink { GenericView(title: "日志", key: "logs") } label: {
                     MenuRow(icon: "doc.text", title: "系统日志", sub: "运行日志", color: .teal) }
-                NavigationLink { GenericView(title: "软件包 / 商店", key: "packages") } label {
+                NavigationLink { GenericView(title: "软件包 / 商店", key: "packages") } label: {
                     MenuRow(icon: "bag", title: "软件包 / 商店", sub: "插件安装", color: .orange) }
-                NavigationLink { GenericView(title: "存储", key: "storage") } label {
+                NavigationLink { GenericView(title: "存储", key: "storage") } label: {
                     MenuRow(icon: "externaldrive", title: "存储 / USB", sub: "磁盘挂载", color: .brown) }
-                NavigationLink { GenericView(title: "备份", key: "backup") } label {
+                NavigationLink { GenericView(title: "备份", key: "backup") } label: {
                     MenuRow(icon: "arrow.counterclockwise.icloud", title: "备份与恢复", sub: "配置备份", color: .indigo) }
-                NavigationLink { GenericView(title: "定时任务", key: "cron") } label {
+                NavigationLink { GenericView(title: "定时任务", key: "cron") } label: {
                     MenuRow(icon: "clock.arrow.circlepath", title: "定时任务 / 定时重启", sub: "计划任务", color: .pink) }
                 NavigationLink { PlaceholderView(title: "固件升级", icon: "arrow.down.circle",
-                    text: "定制版暂无在线 OTA 源，下一版固件补版本清单。当前固件 \(fwVersion)，升级请在路由器后台上传 sysupgrade 包。") } label {
+                    text: "定制版暂无在线 OTA 源，下一版固件补版本清单。当前固件 \(fwVersion)，升级请在路由器后台上传 sysupgrade 包。") } label: {
                     MenuRow(icon: "arrow.down.circle", title: "固件升级", sub: "当前 \(fwVersion)", color: .green) }
             }
             Section("连接与账号") {
-                NavigationLink { SystemView() } label {
+                NavigationLink { SystemView() } label: {
                     MenuRow(icon: "person.crop.circle", title: "连接设置", sub: "地址 / 登录 / 公网守护", color: .blue) }
             }
             Section {
