@@ -30,3 +30,5 @@ Bundle ID：com.shenlan.f7005mv3manager（可改）
 
 ## 安装（巨魔 TrollStore）
 用 F7005Manager-trollstore.ipa（ldid 伪签名版），巨魔直接安装，永久有效不用续签。未签名版巨魔会解析错误，不要用。
+
+<!-- v2.0 rebuild -->
