@@ -185,7 +185,10 @@ final class Store: ObservableObject {
         if candidates.isEmpty { error = "请填服务器地址"; return }
         for u in candidates {
             api.base = u; api.cookie = ""; api.csrf = ""
-            if mode == "auto" && candidates.count > 1 && !(await api.health()) { continue }
+            if mode == "auto" && candidates.count > 1 {
+                let healthy = await api.health()
+                if !healthy { continue }
+            }
             do {
                 try await api.login(user: username, pass: password)
                 activeBase = u.absoluteString; connected = true
