@@ -580,7 +580,7 @@ struct HomeView: View {
                 NavigationLink { friendly("DDNS", "ddns") } label: {
                     feat("link", "DDNS", .mint) }
                 NavigationLink { friendly("UPnP", "upnp") } label: {
-                    feat("lock.shield", "VPN", .blue) }
+                    feat("bolt.horizontal", "UPnP", .yellow) }
             }
             .buttonStyle(.plain)
         }
@@ -1411,8 +1411,7 @@ struct SettingsView: View {
                 NavigationLink { friendly("IPv6", "ipv6") } label: {
                     MenuRow(icon: "6.circle", title: "IPv6", sub: "地址 / 前缀", color: .indigo) }
                 NavigationLink { friendly("LAN 设置", "lan") } label: {
-                    MenuRow(icon: "house.lodge", title: "局域网 LAN", sub: "网段 / 网关", color: .teal) } label: {
-                    MenuRow(icon: "text.book.closed", title: "DNS", sub: "解析设置", color: .purple) }
+                    MenuRow(icon: "house.lodge", title: "局域网 LAN", sub: "网段 / 网关", color: .teal) }
             }
             Section("高级设置") {
                 NavigationLink { NATView() } label: {
@@ -1421,11 +1420,9 @@ struct SettingsView: View {
                 NavigationLink { friendly("DDNS", "ddns") } label: {
                     MenuRow(icon: "link", title: "DDNS", sub: "动态域名", color: .green) }
                 NavigationLink { friendly("UPnP", "upnp") } label: {
-                    MenuRow(icon: "bolt.horizontal", title: "UPnP", sub: "自动端口映射", color: .yellow) } label: {
-                    MenuRow(icon: "shield", title: "VPN", sub: "隧道状态", color: .blue) }
+                    MenuRow(icon: "bolt.horizontal", title: "UPnP", sub: "自动端口映射", color: .yellow) }
                 NavigationLink { friendly("QoS", "qos") } label: {
-                    MenuRow(icon: "speedometer", title: "QoS / SQM", sub: "智能限速", color: .pink) } label: {
-                    MenuRow(icon: "point.3.connected.trianglepath.dotted", title: "连接跟踪", sub: "活跃连接", color: .cyan) }
+                    MenuRow(icon: "speedometer", title: "QoS / SQM", sub: "智能限速", color: .pink) }
                 if !s.guardCfg.isEmpty {
                     Toggle(isOn: Binding(get: { jbool(s.guardCfg, ["enabled"]) },
                                          set: { v in Task { await s.setGuard(enabled: v) } })) {
@@ -1440,11 +1437,11 @@ struct SettingsView: View {
                          color: jbool(s.firewall, ["flow_offloading_hw"]) ? .green : .gray)
                 }
             }
-            Section("系统") { label: {
-                    MenuRow(icon: "list.bullet.rectangle", title: "进程", sub: "运行中服务进程", color: .gray) } label: {
-                    MenuRow(icon: "doc.text", title: "系统日志", sub: "运行日志", color: .teal) } label: {
-                    MenuRow(icon: "externaldrive", title: "存储 / USB", sub: "磁盘挂载", color: .brown) } label: {
-                    MenuRow(icon: "clock.arrow.circlepath", title: "定时任务 / 定时重启", sub: "计划任务", color: .pink) }
+            Section("系统") {
+                NavigationLink { friendly("系统日志", "logs") } label: {
+                    MenuRow(icon: "doc.text", title: "系统日志", sub: "运行日志", color: .teal) }
+                NavigationLink { friendly("存储 / USB", "storage") } label: {
+                    MenuRow(icon: "externaldrive", title: "存储 / USB", sub: "磁盘挂载", color: .brown) }
                 NavigationLink { PlaceholderView(title: "固件升级", icon: "arrow.down.circle",
                     text: "定制版暂无在线 OTA 源，下一版固件补版本清单。当前固件 \(fwVersion)，升级请在路由器后台上传 sysupgrade 包。") } label: {
                     MenuRow(icon: "arrow.down.circle", title: "固件升级", sub: "当前 \(fwVersion)", color: .green) }
